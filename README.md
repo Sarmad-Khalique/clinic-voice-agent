@@ -15,6 +15,22 @@ AI phone receptionist for a fictional clinic, built on LiveKit Agents. See `docs
 
 ## Development setup
 
+Environment and database (needs Docker running):
+
+```bash
+cp .env.example .env                 # then fill in API keys
+docker compose up -d postgres        # Postgres on localhost:5433
+docker compose ps                    # wait for "healthy"
+```
+
+Tools API (details in `api/README.md`):
+
+```bash
+(cd api && uv run alembic upgrade head)          # create tables
+uv run python api/seed/seed.py                   # fake clinic data
+uv run uvicorn clinic_api.main:app --reload      # http://localhost:8000/docs
+```
+
 Backend (Python 3.12, one shared uv workspace and lockfile):
 
 ```bash

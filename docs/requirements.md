@@ -89,7 +89,7 @@ Outbound:  Celery beat finds no-shows → LiveKit outbound SIP trunk → Twilio 
 | `providers` | id, name, specialty | MVP |
 | `slots` | id, provider_id, start_at, end_at | MVP |
 | `appointments` | id, patient_id, slot_id, status (`booked`, `cancelled`, `completed`, `no_show`), idempotency_key, created_at, cancelled_at | MVP; statuses used from V1/Stretch |
-| `idempotency_keys` | key (PK), operation, request_hash, response_json, created_at | V1 (see G2) |
+| `idempotency_keys` | key (PK), operation, request_hash, resource_id, created_at | MVP (used by booking; cancel/reschedule in V1) |
 | `calls` | id, direction (`inbound`/`outbound`), from_number, to_number, started_at, ended_at, outcome, summary, language, stt_seconds, llm_input_tokens, llm_output_tokens, tts_chars, est_cost_usd | MVP (core) → V1 (summary, cost) |
 | `call_turns` | id, call_id, role, text, e2e_latency_ms, llm_ttft_ms, tts_ttfb_ms, created_at | MVP |
 | `messages` | id, call_id, patient_id?, name, phone, note, created_at | MVP (take-message) / V1 (callbacks) |
@@ -147,7 +147,7 @@ Things the spec leaves open or that tiers quietly depend on. Decide these early;
 **Affect MVP code**
 
 - **G1 – Missing tools.** Spec has no `take_message`, `end_call` or `list_patient_appointments`, but flows 2, 8 and 4 need them (table in §5).
-- **G2 – Idempotency for cancel/reschedule doesn't fit a column on `appointments`.** A cancel key doesn't create a new appointment row. Use a separate `idempotency_keys` table storing the response per key; keep `appointments.idempotency_key` optional or drop it.
+- **G2 – Idempotency for cancel/reschedule doesn't fit a column on `appointments`.** A cancel key doesn't create a new appointment row. Use a separate `idempotency_keys` table storing the resulting resource id per key; no `idempotency_key` column on `appointments`.
 - **G3 – Who generates the idempotency key.** If the LLM invents it, a retry may use a different key and defeat the purpose. Generate it in agent code (e.g. deterministic from `call_id + operation + slot_id`) and keep it out of the LLM-visible tool signature.
 - **G4 – Name matching from speech.** STT misspells names. Exact DOB + fuzzy name (`pg_trgm`) or ask the caller to spell their surname.
 - **G5 – Dates and time zones.** Put today's date and clinic time zone in the system prompt; store UTC, speak local time.

@@ -77,7 +77,8 @@ Status: **decided** = chosen; **proposed** = suggested, not yet confirmed; **ope
 | Hosting – dashboard | Open (V1) | open |
 | Development without a phone | LiveKit console mode (local microphone/speakers) until telephony step | proposed |
 | Phone number | Twilio trial with verified numbers during development; upgrade for the public demo. Country open. | proposed |
-| Clinic setup | 2 doctors, 30-minute slots (spec suggestion); opening hours and time zone open | open |
+| Clinic setup | 2 doctors, 30-minute slots, Mon–Fri 09:00–17:00 (last slot starts 16:30), time zone `Asia/Karachi`. Slots stored in UTC, spoken in clinic local time. | decided |
+| Caller identification | Exact date-of-birth match + fuzzy name match using Postgres `pg_trgm` similarity (enable the extension in the first migration). Similarity threshold to be tuned against seed data. | decided |
 | Languages | English for MVP; Urdu/Arabic only if picked as Stretch | open |
 | Monthly budget cap | $0 during development; demo-month cap open | open |
 | Identification fallback / handoff target | `take_message` for MVP; V1 handoff target open | open |
@@ -103,4 +104,4 @@ Consequences:
 ## Trade-offs
 
 - **Pipeline vs realtime model:** a modular STT → LLM → TTS pipeline instead of a speech-to-speech realtime model. It exposes per-stage latency (`llm_ttft_ms`, `tts_ttfb_ms`), lets each provider be swapped independently, and matches the project's goal of showing real-time voice pipeline skills. Cost: more moving parts and usually higher end-to-end latency than a realtime model.
-- **Idempotency keys:** a retried request (tools API timeout, network blip) must not create a second booking or cancel twice. Keys are stored in an `idempotency_keys` table with the original response, so book, cancel and reschedule all use one mechanism. Keys are generated in agent code (deterministic from call ID + operation + target), never by the LLM, so a retry reuses the same key. The partial unique index on `appointments(slot_id) WHERE status = 'booked'` separately guarantees no double-booking between two different callers.
+- **Idempotency keys:** a retried request (tools API timeout, network blip) must not create a second booking or cancel twice. Each key is stored in an `idempotency_keys` table with the operation, a hash of the request and the id of the resource it produced, so book, cancel and reschedule all use one mechanism; a retry returns that resource, and a key reused for a different request is rejected. Storing a reference (not a serialised HTTP response) keeps persistence independent of the API format. Keys are generated in agent code (deterministic from call ID + operation + target), never by the LLM, so a retry reuses the same key. The partial unique index on `appointments(slot_id) WHERE status = 'booked'` separately guarantees no double-booking between two different callers.
