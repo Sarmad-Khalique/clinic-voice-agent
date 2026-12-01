@@ -37,6 +37,10 @@ class SlotNotFound(NotFoundError):
     code = "slot_not_found"
 
 
+class ProviderNotFound(NotFoundError):
+    code = "provider_not_found"
+
+
 class AppointmentNotFound(NotFoundError):
     code = "appointment_not_found"
 

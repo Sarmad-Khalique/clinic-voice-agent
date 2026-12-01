@@ -1,12 +1,49 @@
 # agent/
 
-LiveKit Agents (Python) voice agent: STT → LLM → TTS pipeline with turn detector + VAD.
+LiveKit Agents (Python) voice receptionist: Silero VAD → Deepgram STT → LiveKit turn detector → Gemini → Deepgram TTS. It talks to the tools API over HTTP and never touches the database.
 
-- `clinic_agent/prompts/` – system prompt and instruction templates (include today's date + clinic time zone).
-- `clinic_agent/tools/` – function tools the LLM can call; thin HTTP wrappers over the tools API. Keep the client injectable so tests can use a fake backend.
-- `clinic_agent/outbound/` – (Stretch) no-show follow-up call logic and answering-machine handling.
+## Layers
 
-Responsibilities:
-- MVP: greet, identify (name + DOB), offer ≤3 slots, confirm, book, take a message, wrap up, end call; per-turn latency metrics.
-- V1: cancel, reschedule, medical-advice refusal, human handoff, API timeout/retry, silence handling, cost metrics.
-- Idempotency keys are generated in agent code, not by the LLM.
+```
+clinic_agent/
+  main.py            entrypoint: voice pipeline, call record start/end      (LiveKit)
+  agent.py           Receptionist(Agent): LLM tools as thin delegations      (LiveKit)
+  tools/actions.py   what each tool does + safety guards                     (plain Python)
+  clients/tools_api  typed HTTP client for the tools API, timeouts, retries  (httpx)
+  state.py           per-call memory: verified patient, offered slots, ...
+  prompts/           system prompt and greeting, built per call
+  speech.py          dates/times as natural spoken text
+  config.py          settings and API keys from .env
+  outbound/          (Stretch) no-show follow-up calls
+```
+
+Only `main.py` and `agent.py` import LiveKit; `tests/test_architecture.py` enforces it. The agent and the API share an HTTP contract, never code, so `clients/tools_api.py` has its own copy of the response models.
+
+## Safety guards (enforced in code, not the prompt)
+
+| Guard | Why |
+|-------|-----|
+| Bookings use the patient verified in this call; the LLM only passes a `slot_id` | A caller can't talk the LLM into booking for, or probing, another patient |
+| Only slots offered in this call can be booked | A hallucinated slot id is refused |
+| Booking is two-step: read back first, book on a later caller turn | Explicit confirmation is guaranteed. The end-to-end test caught Gemini booking without it when this was only a prompt rule |
+| Identification is capped at 2 failed attempts | Then the agent offers to take a message |
+| Idempotency key `<session>:book:<slot>` built in code | A retried booking returns the same appointment |
+| Reads and bookings retried once on timeout; messages never | Only safe-to-repeat requests are retried |
+
+## Run it locally
+
+Needs the tools API running (see `api/README.md`) and `DEEPGRAM_API_KEY` + `GOOGLE_API_KEY` in `.env`.
+
+```bash
+uv run python -m clinic_agent.main download-files   # once: VAD + turn-detector weights
+uv run python -m clinic_agent.main console          # talk through your mic; Ctrl+T toggles text mode
+```
+
+Try: "I'd like to book an appointment" → "Sarah Khan, 3rd of March 1992" → "Thursday afternoon with Dr. Carter" → pick a time → "yes".
+
+## Tests
+
+```bash
+uv run pytest tests/agent          # client (real API in-process), actions (fake API), speech
+uv run pytest -m llm               # full conversation with real Gemini (spends quota; output varies)
+```

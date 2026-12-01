@@ -608,12 +608,16 @@ source = { editable = "agent" }
 dependencies = [
     { name = "httpx" },
     { name = "livekit-agents", extra = ["deepgram", "google", "silero", "turn-detector"] },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "livekit-agents", extras = ["deepgram", "google", "silero", "turn-detector"], specifier = ">=1.9.0" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pydantic-settings", specifier = ">=2.16.3" },
 ]
 
 [[package]]

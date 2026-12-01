@@ -31,6 +31,13 @@ uv run python api/seed/seed.py                   # fake clinic data
 uv run uvicorn clinic_api.main:app --reload      # http://localhost:8000/docs
 ```
 
+Voice agent (details in `agent/README.md`), with the API running:
+
+```bash
+uv run python -m clinic_agent.main download-files   # once
+uv run python -m clinic_agent.main console          # talk to it; Ctrl+T for text mode
+```
+
 Backend (Python 3.12, one shared uv workspace and lockfile):
 
 ```bash

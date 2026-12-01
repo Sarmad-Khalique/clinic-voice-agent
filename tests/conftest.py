@@ -1,4 +1,4 @@
-"""Shared fixtures for API tests.
+"""Shared fixtures for API and agent tests.
 
 Tests run against a real Postgres database (`clinic_test` on the docker-compose server by
 default, override with TEST_DATABASE_URL). The schema is built with the real Alembic
@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.engine import Engine
@@ -21,7 +22,7 @@ from clinic_api.config import get_settings
 from clinic_api.db import get_session, truncate_all_tables
 from clinic_api.main import app
 
-API_DIR = Path(__file__).resolve().parents[2] / "api"
+API_DIR = Path(__file__).resolve().parents[1] / "api"
 
 
 def _test_database_url() -> str:
@@ -67,12 +68,19 @@ def db(session_factory: sessionmaker[Session]) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
+def api_app(session_factory: sessionmaker[Session]) -> Iterator[FastAPI]:
+    """The real tools API, wired to the test database."""
+
     def override() -> Iterator[Session]:
         with session_factory() as session:
             yield session
 
     app.dependency_overrides[get_session] = override
-    with TestClient(app) as c:
-        yield c
+    yield app
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(api_app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(api_app) as c:
+        yield c

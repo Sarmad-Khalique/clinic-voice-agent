@@ -17,7 +17,8 @@ known-first-party = ["clinic_agent", "clinic_api", "clinic_worker"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
-pythonpath = ["tests/api"]
+addopts = "--import-mode=importlib -m 'not llm'"
+markers = ["llm: calls the real LLM (spends API quota); run with -m llm"]
+pythonpath = ["tests", "tests/agent"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

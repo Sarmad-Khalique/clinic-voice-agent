@@ -36,6 +36,14 @@ class PatientOut(BaseModel):
     phone: str
 
 
+class ProviderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    specialty: str
+
+
 class SlotOut(BaseModel):
     id: int
     provider_id: int

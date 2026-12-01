@@ -42,7 +42,7 @@ Caller hears ◄── LiveKit room ◄── Deepgram TTS ◄──── first
 ```
 
 - **Silero VAD** detects whether there is speech in the audio right now. It also triggers interruptions when the caller talks over the agent.
-- **LiveKit turn detector** reads the transcript so far and decides whether the caller has finished, so a mid-sentence pause ("my date of birth is… um… March third") doesn't end the turn.
+- **LiveKit turn detector** (`livekit.agents.inference.TurnDetector`) listens to the caller's audio (how they speak, not just the words) plus the conversation so far, and decides whether they have finished, so a mid-sentence pause ("my date of birth is… um… March third") doesn't end the turn. On LiveKit Cloud it uses the hosted model; locally without LiveKit keys it falls back to a small model that runs on the laptop.
 - Per-turn metrics stored in `call_turns`: `e2e_latency_ms` (caller stops → agent audio starts), `llm_ttft_ms` (time to first LLM token), `tts_ttfb_ms` (time to first TTS audio). Turns with a tool call are slower: one API round trip plus a second LLM call.
 
 ### After the call (V1)
@@ -69,13 +69,13 @@ Status: **decided** = chosen; **proposed** = suggested, not yet confirmed; **ope
 | Target | End product (MVP → V1 → Stretch), built tier by tier | decided |
 | Cost approach | Free tiers only until the public demo; pay only for the demo month | decided |
 | STT | Deepgram (`livekit-agents[deepgram]`) | decided |
-| LLM | Google Gemini Flash-Lite via `livekit-agents[google]`, free tier from Google AI Studio (`GOOGLE_API_KEY`). Pick the exact model ID from AI Studio's free-tier list. | decided |
-| TTS | Deepgram Aura (same provider and key as STT) | proposed |
-| VAD / turn detection | Silero VAD + LiveKit turn detector | decided |
+| LLM | Google Gemini `gemini-3.5-flash-lite` via `livekit-agents[google]`, free tier from Google AI Studio (`GOOGLE_API_KEY`). Configurable with `LLM_MODEL`. | decided |
+| TTS | Deepgram Aura, voice `aura-2-andromeda-en` (same provider and key as STT). Configurable with `TTS_VOICE`. | proposed |
+| VAD / turn detection | Silero VAD + LiveKit `inference.TurnDetector` (the older `turn_detector` plugin is deprecated in LiveKit Agents 1.9) | decided |
 | Hosting – agent | LiveKit Cloud, free Build plan | proposed |
 | Hosting – API, Postgres, Redis, worker | Docker Compose on the local machine for MVP; revisit for V1 deploy | proposed |
 | Hosting – dashboard | Open (V1) | open |
-| Development without a phone | LiveKit console mode (local microphone/speakers) until telephony step | proposed |
+| Development without a phone | LiveKit console mode (local microphone/speakers) until telephony step | decided |
 | Phone number | Twilio trial with verified numbers during development; upgrade for the public demo. Country open. | proposed |
 | Clinic setup | 2 doctors, 30-minute slots, Mon–Fri 09:00–17:00 (last slot starts 16:30), time zone `Asia/Karachi`. Slots stored in UTC, spoken in clinic local time. | decided |
 | Caller identification | Exact date-of-birth match + fuzzy name match using Postgres `pg_trgm` similarity (enable the extension in the first migration). Similarity threshold to be tuned against seed data. | decided |
@@ -104,4 +104,5 @@ Consequences:
 ## Trade-offs
 
 - **Pipeline vs realtime model:** a modular STT → LLM → TTS pipeline instead of a speech-to-speech realtime model. It exposes per-stage latency (`llm_ttft_ms`, `tts_ttfb_ms`), lets each provider be swapped independently, and matches the project's goal of showing real-time voice pipeline skills. Cost: more moving parts and usually higher end-to-end latency than a realtime model.
-- **Idempotency keys:** a retried request (tools API timeout, network blip) must not create a second booking or cancel twice. Each key is stored in an `idempotency_keys` table with the operation, a hash of the request and the id of the resource it produced, so book, cancel and reschedule all use one mechanism; a retry returns that resource, and a key reused for a different request is rejected. Storing a reference (not a serialised HTTP response) keeps persistence independent of the API format. Keys are generated in agent code (deterministic from call ID + operation + target), never by the LLM, so a retry reuses the same key. The partial unique index on `appointments(slot_id) WHERE status = 'booked'` separately guarantees no double-booking between two different callers.
+- **Safety rules in code, not in the prompt:** a prompt is a request the LLM may ignore; code is a guarantee. The end-to-end test with Gemini Flash-Lite caught it booking as soon as the caller picked a time, despite the prompt saying to confirm first. So the agent enforces, in `tools/actions.py`: bookings use the patient verified in this call (the LLM can't name another patient); only slots offered in this call can be booked; identification attempts are capped; and booking is two-step: the first `book_appointment` call only returns a read-back, and a second call for the same slot books it only after the caller has spoken again (counted from the conversation, so it works for voice and text).
+- **Idempotency keys:** a retried request (tools API timeout, network blip) must not create a second booking or cancel twice. Each key is stored in an `idempotency_keys` table with the operation, a hash of the request and the id of the resource it produced, so book, cancel and reschedule all use one mechanism; a retry returns that resource, and a key reused for a different request is rejected. Storing a reference (not a serialised HTTP response) keeps persistence independent of the API format. Keys are generated in agent code (deterministic from the call's session id + operation + target, e.g. `<session>:book:<slot>`), never by the LLM, so a retry reuses the same key. The partial unique index on `appointments(slot_id) WHERE status = 'booked'` separately guarantees no double-booking between two different callers.
