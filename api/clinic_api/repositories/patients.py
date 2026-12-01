@@ -4,10 +4,10 @@ from sqlalchemy import func, select
 
 from clinic_api.domain.errors import PatientNotFound
 from clinic_api.models import Patient
-from clinic_api.repositories.base import Repository
+from clinic_api.repositories.base import EntityRepository
 
 
-class PatientRepository(Repository[Patient]):
+class PatientRepository(EntityRepository[Patient]):
     model = Patient
     not_found = PatientNotFound
 

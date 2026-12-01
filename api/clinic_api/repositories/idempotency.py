@@ -1,20 +1,14 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
 from clinic_api.models import IdempotencyKey
+from clinic_api.repositories.base import Repository
 
 
-class IdempotencyRepository:
-    def __init__(self, session: Session) -> None:
-        self.session = session
+class IdempotencyRepository(Repository[IdempotencyKey, str]):
+    """Keyed by the idempotency key string. A missing key is normal (first attempt)."""
+
+    model = IdempotencyKey
 
     def lock(self, key: str) -> None:
         """Serialise concurrent requests sharing a key until the transaction ends."""
         self.session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
-
-    def get(self, key: str) -> IdempotencyKey | None:
-        return self.session.get(IdempotencyKey, key)
-
-    def add(self, record: IdempotencyKey) -> None:
-        self.session.add(record)
-        self.session.flush()

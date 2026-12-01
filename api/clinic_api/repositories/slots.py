@@ -4,10 +4,10 @@ from sqlalchemy import Time, cast, func, select
 
 from clinic_api.domain.errors import SlotNotFound
 from clinic_api.models import Appointment, AppointmentStatus, Slot
-from clinic_api.repositories.base import Repository
+from clinic_api.repositories.base import EntityRepository
 
 
-class SlotRepository(Repository[Slot]):
+class SlotRepository(EntityRepository[Slot]):
     model = Slot
     not_found = SlotNotFound
 
