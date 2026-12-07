@@ -10,7 +10,7 @@ from clinic_agent.clients.tools_api import Patient
 from clinic_agent.state import CallState
 from clinic_agent.tools.actions import ReceptionistActions
 
-TZ = ZoneInfo("Asia/Karachi")
+TZ = ZoneInfo("America/New_York")
 SARAH = Patient(id=1, name="Sarah Khan", dob=date(1992, 3, 3), phone="+923001000000")
 WED_1PM = datetime(2026, 12, 2, 13, 0, tzinfo=TZ)
 WED_130PM = datetime(2026, 12, 2, 13, 30, tzinfo=TZ)
@@ -277,6 +277,23 @@ async def test_message_without_any_phone_asks_for_one(actions, api, state):
 
     assert api.messages == []
     assert "phone" in reply.lower()
+
+
+async def test_message_rejects_a_date_given_as_phone(actions, api, state):
+    """Real call: with no caller ID, the LLM put the date of birth in the phone field."""
+    state.caller_number = None
+
+    reply = await actions.take_message(name="Usman Tariq", note="Call back", phone="2001-01-25")
+
+    assert api.messages == []
+    assert not state.message_taken
+    assert "phone" in reply.lower()
+
+
+async def test_message_phone_is_normalised(actions, api):
+    await actions.take_message(name="Sarah Khan", note="Call back", phone="0300-111 2222")
+
+    assert api.messages[0]["phone"] == "03001112222"
 
 
 def test_new_call_outcome_is_no_action():

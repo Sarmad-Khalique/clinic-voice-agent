@@ -17,6 +17,7 @@ from clinic_agent.clients.tools_api import (
     SlotUnavailable,
     ToolsApiUnavailable,
 )
+from clinic_agent.phone import normalize_phone
 from clinic_agent.speech import spoken_datetime
 from clinic_agent.state import CallState
 
@@ -181,7 +182,15 @@ class ReceptionistActions:
 
     async def take_message(self, *, name: str, note: str, phone: str | None = None) -> str:
         state = self._state
-        callback_number = phone or state.caller_number
+        if phone:
+            callback_number = normalize_phone(phone)
+            if callback_number is None:
+                return (
+                    "Not saved: that is not a valid phone number. Ask the caller for the number "
+                    "to call them back on, with the area code, then try again."
+                )
+        else:
+            callback_number = state.caller_number
         if not callback_number:
             return "Ask the caller for a phone number to call them back on, then try again."
         try:

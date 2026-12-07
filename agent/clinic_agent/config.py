@@ -21,8 +21,10 @@ class AgentSettings(BaseSettings):
 
     # Clinic
     clinic_name: str = "Riverside Family Clinic"
-    clinic_timezone: str = "Asia/Karachi"
+    clinic_timezone: str = "America/New_York"
     max_identification_attempts: int = 2
+    # Caller silent this long -> "Are you still there?"; silent again -> goodbye and hang up.
+    silence_timeout_seconds: float = 15.0
 
     # Models and provider keys (SecretStr keeps keys out of logs and reprs)
     llm_model: str = "gemini-3.5-flash-lite"
@@ -31,16 +33,29 @@ class AgentSettings(BaseSettings):
     google_api_key: SecretStr | None = None
     deepgram_api_key: SecretStr | None = None
 
+    # LiveKit Cloud (needed for real calls; console mode works without them)
+    livekit_url: str | None = None
+    livekit_api_key: SecretStr | None = None
+    livekit_api_secret: SecretStr | None = None
+    # Must match room_config.agents[].agent_name in infra/livekit/dispatch-rule.json.
+    agent_name: str = "clinic-receptionist"
+    # How long to wait for the phone caller to appear in the room before giving up.
+    caller_join_timeout_seconds: float = 20.0
+
     @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.clinic_timezone)
 
+    def optional_secret(self, name: str) -> str | None:
+        value: SecretStr | None = getattr(self, name)
+        return value.get_secret_value() if value is not None else None
+
     def secret(self, name: str) -> str:
         """The plain value of a required key, with a clear error if it's missing."""
-        value: SecretStr | None = getattr(self, name)
+        value = self.optional_secret(name)
         if value is None:
             raise RuntimeError(f"{name.upper()} is not set (add it to .env)")
-        return value.get_secret_value()
+        return value
 
 
 @lru_cache

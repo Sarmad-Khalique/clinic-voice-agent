@@ -97,3 +97,20 @@ def test_take_message_without_call_or_patient(client):
     )
 
     assert response.status_code == 201
+
+
+def test_take_message_rejects_invalid_phone(client, db):
+    response = client.post(
+        "/messages", json={"name": "Usman Tariq", "phone": "2001-01-25", "note": "Call back"}
+    )
+
+    assert response.status_code == 422
+    assert db.scalars(select(Message)).all() == []
+
+
+def test_take_message_stores_normalised_phone(client, db):
+    client.post(
+        "/messages", json={"name": "Sarah Khan", "phone": "+92 300 123-4567", "note": "Call back"}
+    )
+
+    assert db.scalars(select(Message)).one().phone == "+923001234567"

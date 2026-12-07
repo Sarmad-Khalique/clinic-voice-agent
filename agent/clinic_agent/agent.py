@@ -17,7 +17,15 @@ class Receptionist(Agent):
     ) -> None:
         super().__init__(
             instructions=instructions,
-            tools=[EndCallTool(end_instructions="Say a short, friendly goodbye.")],
+            tools=[
+                EndCallTool(
+                    extra_description=(
+                        "Also call when the caller has nothing else or thanks you to wrap up."
+                    ),
+                    end_instructions="Say a short, friendly goodbye.",
+                    ignore_on_enter=True,
+                )
+            ],
         )
         self._actions = actions
         self._greeting = greeting(clinic_name)
@@ -87,6 +95,7 @@ class Receptionist(Agent):
         Args:
             name: The caller's name.
             note: What the caller needs, in one or two sentences.
-            phone: Number to call back on. Omit to use the number they are calling from.
+            phone: The phone number the caller gave for the callback, digits only. Never a
+                date or other number. Omit to use the number they are calling from.
         """
         return await self._actions.take_message(name=name, note=note, phone=phone)

@@ -10,9 +10,10 @@ from datetime import date
 
 import pytest
 from factories import future_weekday, local_dt, make_patient, make_provider, make_slot
-from livekit.agents import AgentSession
+from livekit.agents import AgentSession, mock_tools
 from sqlalchemy import select
 
+from clinic_agent.agent import Receptionist
 from clinic_agent.config import get_settings
 from clinic_agent.main import build_llm, build_receptionist
 from clinic_agent.speech import spoken_date
@@ -71,3 +72,52 @@ async def test_books_after_verification_and_confirmation(call, clinic, db):
     assert state.outcome == "booked"
     booked = db.scalars(select(Appointment)).one()
     assert booked.slot_id == slots["13:00"].id
+
+
+# The end of a real console call (2026-12-01) where the agent said goodbye but never hung up.
+REAL_CALL_SO_FAR = [
+    ("assistant", "Thank you for calling Riverside Family Clinic. How can I help you today?"),
+    (
+        "user",
+        "So I am looking for an appointment with doctor Carter. What are the available slots?",
+    ),
+    ("assistant", "Before we look those up, could I please have your full name and date of birth?"),
+    ("user", "Yeah. So it's Sarah Khan, third of March nineteen ninety two."),
+    ("assistant", "Thanks, Sarah. Would you prefer a morning or afternoon appointment?"),
+    ("user", "Yeah. I think Thursday afternoon would work best for me."),
+    (
+        "assistant",
+        "I have twelve PM, twelve thirty PM, and one thirty PM. Would any of those work?",
+    ),
+    ("user", "One thirty would be great."),
+    (
+        "assistant",
+        "That would be Thursday at one thirty PM with Dr. James Carter. Shall I book that?",
+    ),
+    ("user", "Yeah. Please proceed."),
+    (
+        "assistant",
+        (
+            "All set. I've booked your appointment for Thursday the third of December at one "
+            "thirty PM with Dr. James Carter. Is there anything else I can help you with today?"
+        ),
+    ),
+]
+REAL_GOODBYE = "No. Thank you. Thank you so much for your time. Have a great day."
+
+
+@pytest.mark.parametrize("attempt", range(5))
+async def test_hangs_up_after_real_booking_goodbye(call, attempt):
+    """Replays the real call that failed. Repeated: we want reliable, not lucky."""
+    session, _ = call
+    agent = session.current_agent
+    history = agent.chat_ctx.copy()
+    for role, text in REAL_CALL_SO_FAR:
+        history.add_message(role=role, content=text)
+    await agent.update_chat_ctx(history)
+    hung_up: list[bool] = []
+
+    with mock_tools(Receptionist, {"end_call": lambda: hung_up.append(True) or "Say goodbye."}):
+        await session.run(user_input=REAL_GOODBYE)
+
+    assert hung_up, "the agent said goodbye but did not end the call"

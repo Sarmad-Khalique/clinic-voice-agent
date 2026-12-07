@@ -140,7 +140,7 @@ async def test_booking_is_retried_because_it_is_idempotent():
         "provider_name": "Dr. James Carter",
         "start_at": "2026-12-02T08:00:00Z",
         "end_at": "2026-12-02T08:30:00Z",
-        "start_local": "2026-12-02T13:00:00+05:00",
+        "start_local": "2026-12-02T13:00:00-05:00",
     }
     client, seen = flaky_client([httpx.ReadTimeout("slow"), httpx.Response(201, json=appointment)])
 

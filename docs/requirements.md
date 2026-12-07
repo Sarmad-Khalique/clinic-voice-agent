@@ -117,7 +117,7 @@ Constraint that matters most: **partial unique index on `appointments(slot_id) W
 | Scenario | Expected behaviour | Mechanism |
 |----------|--------------------|-----------|
 | Caller interrupts | Agent stops, listens | LiveKit interruptions (on by default); verify on the greeting |
-| Long silence (15 s) | Prompt once, then end politely | LiveKit user-away state / timer in agent → `end_call` |
+| Long silence (15 s) | Prompt once, then end politely | **Built (MVP).** LiveKit `user_away_timeout` → `silence.py`: "Are you still there?", then a fixed goodbye and hang-up in code (no LLM call). Also the safety net when the LLM forgets `end_call`. |
 | Tools API times out | Apologise, retry once, offer callback | HTTP client timeout (~3 s) + 1 retry; safe because of idempotency key |
 | Duplicate booking request | Same key → same appointment | `idempotency_keys` table lookup before insert |
 | Two callers, one slot | One wins, other offered alternatives | Unique index → 409 → agent calls `list_available_slots` again |

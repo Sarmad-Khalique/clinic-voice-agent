@@ -7,8 +7,9 @@ from datetime import date, datetime
 from typing import Self
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from clinic_api.domain.phone import normalize_phone
 from clinic_api.models import (
     Appointment,
     AppointmentStatus,
@@ -20,7 +21,7 @@ from clinic_api.models import (
 
 
 def to_local_iso(moment: datetime, tz: ZoneInfo) -> str:
-    """e.g. 2026-12-03T09:00:00+05:00 — what the agent reads out to the caller."""
+    """e.g. 2026-12-03T09:00:00-05:00 — what the agent reads out to the caller."""
     return moment.astimezone(tz).isoformat()
 
 
@@ -138,3 +139,11 @@ class MessageIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str = Field(min_length=1, max_length=32)
     note: str = Field(min_length=1)
+
+    @field_validator("phone")
+    @classmethod
+    def _valid_phone(cls, value: str) -> str:
+        normalized = normalize_phone(value)
+        if normalized is None:
+            raise ValueError("not a valid phone number")
+        return normalized

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from factories import TZ, future_weekday, local_dt, make_patient, make_provider, make_slot
 
@@ -38,7 +38,7 @@ def test_slot_includes_provider_and_utc_times(client, db):
     assert body["provider_name"] == "Dr. James Carter"
     assert datetime.fromisoformat(body["start_at"]) == local_dt(day, "09:00")
     assert datetime.fromisoformat(body["end_at"]) == local_dt(day, "09:30")
-    assert body["start_local"].endswith("+05:00")
+    assert body["start_local"] == local_dt(day, "09:00").isoformat()
 
 
 def test_booked_slots_are_excluded(client, db):
@@ -139,3 +139,15 @@ def test_no_slots_returns_empty_list(client, db):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_local_time_follows_daylight_saving(client, db):
+    """New York shifts by an hour in summer; a 9 AM slot must still read as 9 AM."""
+    summer, winter = date(2027, 7, 7), date(2027, 1, 6)
+    provider = make_provider(db)
+    for day in (summer, winter):
+        make_slot(db, provider, local_dt(day, "09:00"))
+
+    for day in (summer, winter):
+        [body] = available(client, start_date=day.isoformat(), end_date=day.isoformat()).json()
+        assert body["start_local"] == local_dt(day, "09:00").isoformat()

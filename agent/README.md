@@ -13,6 +13,8 @@ clinic_agent/
   state.py           per-call memory: verified patient, offered slots, ...
   prompts/           system prompt and greeting, built per call
   speech.py          dates/times as natural spoken text
+  silence.py         caller-silence policy: check in once, then hang up
+  telephony.py       caller/dialled numbers from the SIP participant
   config.py          settings and API keys from .env
   outbound/          (Stretch) no-show follow-up calls
 ```
@@ -29,6 +31,7 @@ Only `main.py` and `agent.py` import LiveKit; `tests/test_architecture.py` enfor
 | Identification is capped at 2 failed attempts | Then the agent offers to take a message |
 | Idempotency key `<session>:book:<slot>` built in code | A retried booking returns the same appointment |
 | Reads and bookings retried once on timeout; messages never | Only safe-to-repeat requests are retried |
+| Caller silent for 15 s: "Are you still there?"; silent again: fixed goodbye, then hang up (`silence.py`, no LLM call) | Ends the call even if the LLM forgets `end_call` or the LLM is failing; covers the spec's "long silence" scenario |
 
 ## Run it locally
 
@@ -37,6 +40,7 @@ Needs the tools API running (see `api/README.md`) and `DEEPGRAM_API_KEY` + `GOOG
 ```bash
 uv run python -m clinic_agent.main download-files   # once: VAD + turn-detector weights
 uv run python -m clinic_agent.main console          # talk through your mic; Ctrl+T toggles text mode
+uv run python -m clinic_agent.main dev              # real phone calls via LiveKit Cloud (see docs/telephony.md)
 ```
 
 Try: "I'd like to book an appointment" → "Sarah Khan, 3rd of March 1992" → "Thursday afternoon with Dr. Carter" → pick a time → "yes".

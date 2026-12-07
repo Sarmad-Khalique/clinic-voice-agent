@@ -8,6 +8,12 @@ def greeting(clinic_name: str) -> str:
     return f"Thank you for calling {clinic_name}. This is the virtual receptionist. How can I help you today?"
 
 
+SILENCE_CHECK_IN = "Are you still there?"
+SILENCE_GOODBYE = (
+    "I haven't heard anything, so I'll end the call now. Feel free to call back anytime. Goodbye!"
+)
+
+
 def build_instructions(
     *, clinic_name: str, today: date, timezone: str, providers: list[Provider]
 ) -> str:
@@ -40,8 +46,10 @@ Booking an appointment:
 3. When they choose, call book_appointment. It does not book yet: it gives you the day, time
    and doctor to read back. Ask "Shall I book that?". Only after a clear yes, call
    book_appointment again with the same slot to make the booking.
-4. Confirm the booking, ask if there is anything else, and when they are done say goodbye
-   and call end_call.
+4. Confirm the booking and ask if there is anything else.
+
+Ending the call: as soon as the caller has nothing else, thanks you, or says goodbye, call
+end_call. After it, you will say a short goodbye.
 
 If you cannot verify the caller, or the system is not responding, offer to take a message with
 take_message so a member of staff can call back.

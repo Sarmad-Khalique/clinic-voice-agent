@@ -2,8 +2,10 @@
 
 uv run python -m clinic_agent.main download-files   # once: VAD + turn-detector weights
 uv run python -m clinic_agent.main console          # talk to it locally (Ctrl+T: text mode)
+uv run python -m clinic_agent.main dev              # take real phone calls via LiveKit Cloud
 """
 
+import asyncio
 import logging
 from datetime import datetime
 
@@ -21,8 +23,14 @@ from livekit.plugins import deepgram, google, silero
 from clinic_agent.agent import Receptionist
 from clinic_agent.clients.tools_api import ToolsApiClient, ToolsApiError
 from clinic_agent.config import AgentSettings, get_settings
-from clinic_agent.prompts.receptionist import build_instructions
+from clinic_agent.prompts.receptionist import (
+    SILENCE_CHECK_IN,
+    SILENCE_GOODBYE,
+    build_instructions,
+)
+from clinic_agent.silence import SilencePolicy, watch_for_silence
 from clinic_agent.state import CallState
+from clinic_agent.telephony import CallerInfo, caller_info
 from clinic_agent.tools.actions import ReceptionistActions
 
 logger = logging.getLogger("clinic_agent")
@@ -59,18 +67,53 @@ def prewarm(proc: JobProcess) -> None:
     proc.userdata["vad"] = silero.VAD.load()
 
 
-server = AgentServer()
-server.setup_fnc = prewarm
+async def identify_caller(ctx: JobContext, settings: AgentSettings) -> CallerInfo | None:
+    """Wait for the caller and read their numbers.
+
+    The caller can be a phone (SIP) participant, a browser user (e.g. LiveKit Meet for free
+    testing) or, later, a WhatsApp connector call; LiveKit's default kinds cover all three and
+    exclude other agents. Only phone callers carry numbers; for the rest they're None.
+
+    Returns an empty CallerInfo in console mode (no caller in a room), and None if nobody
+    joined in time (e.g. they hung up before the agent joined).
+    """
+    if ctx.is_fake_job():
+        return CallerInfo(from_number=None, to_number=None)
+    await ctx.connect()
+    try:
+        participant = await asyncio.wait_for(
+            ctx.wait_for_participant(), timeout=settings.caller_join_timeout_seconds
+        )
+    except TimeoutError:
+        return None
+    return caller_info(participant.attributes)
 
 
-@server.rtc_session()
+_settings = get_settings()
+server = AgentServer(
+    ws_url=_settings.livekit_url,
+    api_key=_settings.optional_secret("livekit_api_key"),
+    api_secret=_settings.optional_secret("livekit_api_secret"),
+    setup_fnc=prewarm,
+)
+
+
+@server.rtc_session(agent_name=_settings.agent_name)
 async def entrypoint(ctx: JobContext) -> None:
     settings = get_settings()
+    caller = await identify_caller(ctx, settings)
+    if caller is None:
+        logger.info("no caller joined; ending job")
+        ctx.shutdown(reason="caller left before the agent joined")
+        return
+
     api = ToolsApiClient.from_settings(settings)
-    state = CallState()  # caller_number comes from the SIP participant in the telephony step
+    state = CallState(caller_number=caller.from_number)
 
     try:
-        state.call_id = await api.start_call(from_number=state.caller_number)
+        state.call_id = await api.start_call(
+            from_number=caller.from_number, to_number=caller.to_number
+        )
     except ToolsApiError:
         logger.warning("could not record call start; continuing without a call record")
 
@@ -93,6 +136,11 @@ async def entrypoint(ctx: JobContext) -> None:
         vad=ctx.proc.userdata["vad"],
         turn_handling=TurnHandlingOptions(turn_detection=inference.TurnDetector()),
         userdata=state,
+        user_away_timeout=settings.silence_timeout_seconds,
+    )
+    # Safety net in code: ends the call even if the LLM forgets to call end_call.
+    watch_for_silence(
+        session, ctx, SilencePolicy(), check_in=SILENCE_CHECK_IN, goodbye=SILENCE_GOODBYE
     )
     await session.start(agent=await build_receptionist(api, state, settings), room=ctx.room)
 

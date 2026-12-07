@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://clinic:clinic@localhost:5433/clinic"
     clinic_name: str = "Riverside Family Clinic"
-    clinic_timezone: str = "Asia/Karachi"
+    clinic_timezone: str = "America/New_York"
     # Minimum pg_trgm similarity for a name to count as a match (DOB must match exactly).
     name_match_threshold: float = 0.3
     # Maximum slots returned to the agent per search.

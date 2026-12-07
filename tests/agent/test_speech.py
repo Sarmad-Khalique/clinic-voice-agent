@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from clinic_agent.speech import spoken_date, spoken_datetime
 
-TZ = ZoneInfo("Asia/Karachi")
+TZ = ZoneInfo("America/New_York")
 
 
 def test_on_the_hour_omits_minutes():
