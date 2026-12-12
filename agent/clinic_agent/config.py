@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 type LlmProvider = Literal["google", "openai"]
+type ReasoningEffort = Literal["none", "minimal", "low", "medium", "high"]
 
 # Small, fast models: a voice turn can't wait for a large one.
 DEFAULT_LLM_MODELS: dict[LlmProvider, str] = {
@@ -34,6 +35,8 @@ class AgentSettings(BaseSettings):
     max_identification_attempts: int = 2
     # Caller silent this long -> "Are you still there?"; silent again -> goodbye and hang up.
     silence_timeout_seconds: float = 15.0
+    # A tool call still running this long -> "Still looking into that..." (once).
+    still_working_after_seconds: float = 2.5
 
     # Models and provider keys (SecretStr keeps keys out of logs and reprs)
     llm_provider: LlmProvider = "google"
@@ -43,6 +46,9 @@ class AgentSettings(BaseSettings):
     tts_voice: str = "aura-2-andromeda-en"
     google_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    # GPT-5/6 models think before answering. Not "none": Luna then calls the wrong tools
+    # (e.g. end_call on "I'd like to book"). Higher = slower turns.
+    openai_reasoning_effort: ReasoningEffort = "low"
     deepgram_api_key: SecretStr | None = None
 
     # LiveKit Cloud (needed for real calls; console mode works without them)

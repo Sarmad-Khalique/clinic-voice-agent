@@ -12,6 +12,7 @@ from datetime import datetime
 from livekit.agents import (
     AgentServer,
     AgentSession,
+    ConversationItemAddedEvent,
     JobContext,
     JobProcess,
     TurnHandlingOptions,
@@ -33,6 +34,7 @@ from clinic_agent.silence import SilencePolicy, watch_for_silence
 from clinic_agent.state import CallState
 from clinic_agent.telephony import CallerInfo, caller_info
 from clinic_agent.tools.actions import ReceptionistActions
+from clinic_agent.turns import TurnLogger, turn_from_message
 
 logger = logging.getLogger("clinic_agent")
 
@@ -56,7 +58,10 @@ async def build_receptionist(
         api, state, max_identification_attempts=settings.max_identification_attempts
     )
     return Receptionist(
-        instructions=instructions, actions=actions, clinic_name=settings.clinic_name
+        instructions=instructions,
+        actions=actions,
+        clinic_name=settings.clinic_name,
+        still_working_after=settings.still_working_after_seconds,
     )
 
 
@@ -68,12 +73,23 @@ def build_llm(settings: AgentSettings) -> llm.LLM:
             return google.LLM(model=model, api_key=settings.secret("google_api_key"))
         case "openai":
             # Responses API: LiveKit's recommended mode for OpenAI's own platform.
-            # Low reasoning effort keeps the GPT-5 family quick enough for a voice turn.
             return openai.responses.LLM(
                 model=model,
                 api_key=settings.secret("openai_api_key"),
-                reasoning={"effort": "low"},
+                reasoning={"effort": settings.openai_reasoning_effort},
             )
+
+
+def log_turns(session: AgentSession, turns: TurnLogger) -> None:
+    """Send each finished conversation message, with LiveKit's per-turn latency, to call_turns."""
+
+    @session.on("conversation_item_added")
+    def _on_item_added(ev: ConversationItemAddedEvent) -> None:
+        item = ev.item
+        if isinstance(item, llm.ChatMessage):
+            turn = turn_from_message(item.role, item.text_content or "", item.metrics)
+            if turn is not None:
+                turns.record(turn)
 
 
 def prewarm(proc: JobProcess) -> None:
@@ -129,9 +145,12 @@ async def entrypoint(ctx: JobContext) -> None:
         )
     except ToolsApiError:
         logger.warning("could not record call start; continuing without a call record")
+    turns = TurnLogger(api, call_id=state.call_id) if state.call_id is not None else None
 
     async def finish_call() -> None:
         try:
+            if turns is not None:
+                await turns.aclose()  # send the last turns before the call is marked ended
             if state.call_id is not None:
                 await api.end_call(call_id=state.call_id, outcome=state.outcome)
         except ToolsApiError:
@@ -151,6 +170,8 @@ async def entrypoint(ctx: JobContext) -> None:
         userdata=state,
         user_away_timeout=settings.silence_timeout_seconds,
     )
+    if turns is not None:
+        log_turns(session, turns)
     # Safety net in code: ends the call even if the LLM forgets to call end_call.
     watch_for_silence(
         session, ctx, SilencePolicy(), check_in=SILENCE_CHECK_IN, goodbye=SILENCE_GOODBYE

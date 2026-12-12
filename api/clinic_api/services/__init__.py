@@ -3,6 +3,7 @@
 from clinic_api.services.calls import CallService, MessageService
 from clinic_api.services.patients import PatientService
 from clinic_api.services.providers import ProviderService
+from clinic_api.services.reports import ReportService
 from clinic_api.services.scheduling import BookingService, SlotService
 
 __all__ = [
@@ -11,5 +12,6 @@ __all__ = [
     "MessageService",
     "PatientService",
     "ProviderService",
+    "ReportService",
     "SlotService",
 ]

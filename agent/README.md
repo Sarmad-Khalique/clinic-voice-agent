@@ -14,6 +14,8 @@ clinic_agent/
   prompts/           system prompt and greeting, built per call
   speech.py          dates/times as natural spoken text
   silence.py         caller-silence policy: check in once, then hang up
+  fillers.py         phrase rotation and the slow-tool reminder
+  turns.py           per-turn transcript + latency, queued to the API in order
   telephony.py       caller/dialled numbers from the SIP participant
   config.py          settings and API keys from .env
   outbound/          (Stretch) no-show follow-up calls
@@ -32,6 +34,7 @@ Only `main.py` and `agent.py` import LiveKit; `tests/test_architecture.py` enfor
 | Idempotency key `<session>:book:<slot>` built in code | A retried booking returns the same appointment |
 | Reads and bookings retried once on timeout; messages never | Only safe-to-repeat requests are retried |
 | Caller silent for 15 s: "Are you still there?"; silent again: fixed goodbye, then hang up (`silence.py`, no LLM call) | Ends the call even if the LLM forgets `end_call` or the LLM is failing; covers the spec's "long silence" scenario |
+| A lookup started without speaking gets a fixed filler ("Let me check that for you.", rotated) flushed to speech at once (`llm_node`); a tool still running after 2.5 s gets "Still looking into that, thanks for bearing with me." once | The caller never sits in silence while the agent works. The prompt asks the LLM to say its own short line first; the code covers the times it doesn't |
 
 ## Run it locally
 

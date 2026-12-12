@@ -102,6 +102,24 @@ class CallOut(BaseModel):
     outcome: CallOutcome | None
 
 
+class LatencyStatsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    turns: int  # agent turns that have this measurement
+    median: int | None
+    p95: int | None
+
+
+class LatencyReportOut(BaseModel):
+    """Per-turn latency in milliseconds. e2e: caller stops -> agent audio starts."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    e2e_latency_ms: LatencyStatsOut
+    llm_ttft_ms: LatencyStatsOut
+    tts_ttfb_ms: LatencyStatsOut
+
+
 class CreatedOut(BaseModel):
     id: int
 

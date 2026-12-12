@@ -55,6 +55,8 @@ FORBIDDEN: dict[str, tuple[str, ...]] = {
     "agent/clinic_agent/state.py": ("livekit",),
     "agent/clinic_agent/speech.py": ("livekit",),
     "agent/clinic_agent/silence.py": ("livekit",),
+    "agent/clinic_agent/fillers.py": ("livekit",),
+    "agent/clinic_agent/turns.py": ("livekit",),
     "agent/clinic_agent/telephony.py": ("livekit",),
     "agent/clinic_agent/phone.py": ("livekit",),
     "agent/clinic_agent/config.py": ("livekit",),

@@ -32,6 +32,22 @@ def test_llm_model_overrides_the_provider_default():
     assert llm.model == "gpt-5.5"
 
 
+# The plugin keeps request options in _opts; reading it is the only way to see what will be sent.
+def test_openai_reasons_a_little_by_default():
+    # "none" made Luna call end_call on "I'd like to book" (see docs/design.md).
+    llm = build_llm(settings(llm_provider="openai", openai_api_key="test-key"))
+
+    assert llm._opts.reasoning == {"effort": "low"}
+
+
+def test_openai_reasoning_effort_is_configurable():
+    llm = build_llm(
+        settings(llm_provider="openai", openai_reasoning_effort="medium", openai_api_key="test-key")
+    )
+
+    assert llm._opts.reasoning == {"effort": "medium"}
+
+
 def test_missing_key_for_the_chosen_provider_is_a_clear_error():
     # A Google key alone isn't enough once OpenAI is chosen.
     with pytest.raises(RuntimeError, match="OPENAI_API_KEY is not set"):

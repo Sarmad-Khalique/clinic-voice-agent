@@ -176,6 +176,27 @@ class ToolsApiClient:
         )
         return int(self._ok(response)["id"])
 
+    async def log_turn(
+        self,
+        *,
+        call_id: int,
+        role: str,
+        text: str,
+        e2e_latency_ms: int | None = None,
+        llm_ttft_ms: int | None = None,
+        tts_ttfb_ms: int | None = None,
+    ) -> None:
+        body = {
+            "role": role,
+            "text": text,
+            "e2e_latency_ms": e2e_latency_ms,
+            "llm_ttft_ms": llm_ttft_ms,
+            "tts_ttfb_ms": tts_ttfb_ms,
+        }
+        # Not idempotent: a retry could store the turn twice.
+        response = await self._request("POST", f"/calls/{call_id}/turns", json=body, retry=False)
+        self._ok(response)
+
     async def end_call(self, *, call_id: int, outcome: str) -> None:
         # Setting the same outcome twice is harmless, so retrying is safe.
         response = await self._request(

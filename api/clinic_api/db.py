@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from clinic_api.config import get_settings
 from clinic_api.models import Base
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+engine = create_engine(get_settings().sqlalchemy_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 

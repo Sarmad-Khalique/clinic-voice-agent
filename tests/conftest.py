@@ -1,8 +1,10 @@
 """Shared fixtures for API and agent tests.
 
-Tests run against a real Postgres database (`clinic_test` on the docker-compose server by
-default, override with TEST_DATABASE_URL). The schema is built with the real Alembic
-migrations, so the tests also prove the migrations work. Every test starts with empty tables.
+Tests run against a real Postgres database: `clinic_test` on the local docker-compose server,
+or TEST_DATABASE_URL. Deliberately not derived from DATABASE_URL, which may point at the hosted
+database (Supabase): the fixtures drop and recreate the test database and empty its tables.
+The schema is built with the real Alembic migrations, so the tests also prove the migrations
+work. Every test starts with empty tables.
 """
 
 import os
@@ -18,21 +20,21 @@ from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from clinic_api.config import get_settings
 from clinic_api.db import get_session, truncate_all_tables
 from clinic_api.main import app
 
 API_DIR = Path(__file__).resolve().parents[1] / "api"
 
 
+LOCAL_TEST_DATABASE_URL = "postgresql+psycopg://clinic:clinic@localhost:5433/clinic_test"
+
+
 def _test_database_url() -> str:
-    if url := os.environ.get("TEST_DATABASE_URL"):
-        return url
-    return (
-        make_url(get_settings().database_url)
-        .set(database="clinic_test")
-        .render_as_string(hide_password=False)
-    )
+    url = os.environ.get("TEST_DATABASE_URL", LOCAL_TEST_DATABASE_URL)
+    if not make_url(url).database.endswith("_test"):
+        # Last line of defence: these fixtures destroy data.
+        pytest.exit(f"Refusing to run tests against {make_url(url)!r}: name must end in _test")
+    return url
 
 
 @pytest.fixture(scope="session")

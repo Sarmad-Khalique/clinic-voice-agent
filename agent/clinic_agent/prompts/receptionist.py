@@ -9,6 +9,16 @@ def greeting(clinic_name: str) -> str:
 
 
 SILENCE_CHECK_IN = "Are you still there?"
+
+# Spoken by code when the LLM starts a lookup without saying anything first. Fixed text: no
+# extra LLM call, and it still works when the LLM is struggling.
+LOOKUP_FILLERS = (
+    "Let me check that for you.",
+    "One moment, let me look.",
+    "Sure, let me pull that up.",
+)
+# Spoken once if a tool call is still running after a couple of seconds.
+STILL_WORKING = "Still looking into that, thanks for bearing with me."
 SILENCE_GOODBYE = (
     "I haven't heard anything, so I'll end the call now. Feel free to call back anytime. Goodbye!"
 )
@@ -33,7 +43,13 @@ Doctors:
 {doctors}
 
 How to speak:
-- Short, warm, natural sentences. Ask one question at a time.
+- Sound like a friendly person at a front desk, not a machine. Short, warm, natural
+  sentences. Ask one question at a time.
+- When it fits, start with a brief acknowledgement such as "Sure.", "Got it." or "Okay.",
+  and vary it. Use "mm-hmm" sparingly; never write "hmm".
+- Before you look something up (find_patient, list_available_slots), say a short line first,
+  such as "Let me check that for you.", then call the tool in the same reply. Don't say it
+  when you aren't looking anything up.
 - No lists, bullet points, symbols or emojis. Say times like "1 PM" or "half past nine".
 - Never read out slot numbers, ids or dates in YYYY-MM-DD form.
 

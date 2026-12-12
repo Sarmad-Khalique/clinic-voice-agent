@@ -37,6 +37,7 @@ Rules of thumb:
 | POST | `/calls` | Start a call record |
 | POST | `/calls/{id}/turns` | Log a turn with latency metrics |
 | POST | `/calls/{id}/end` | End a call with an outcome |
+| GET | `/reports/latency?since=` | Median and p95 per-turn latency (ms), optionally since an ISO time |
 
 Interactive docs at `http://localhost:8000/docs` while the API is running.
 
@@ -47,8 +48,10 @@ Interactive docs at `http://localhost:8000/docs` while the API is running.
 
 ## Commands (from the repo root)
 
+`DATABASE_URL` picks the database: local Docker (default) or Supabase, with the password in `DB_PASSWORD` (see `.env.example`). Migrations, seeding and the API all follow it. Tests don't: they always use `clinic_test` on local Docker (or `TEST_DATABASE_URL`) and refuse any database whose name doesn't end in `_test`, because they drop and recreate it.
+
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres                      # local database (also needed for tests)
 (cd api && uv run alembic upgrade head)            # apply migrations
 uv run python api/seed/seed.py                     # reset + fake data (dev only)
 uv run uvicorn clinic_api.main:app --reload        # http://localhost:8000

@@ -14,6 +14,7 @@ from clinic_api.services import (
     MessageService,
     PatientService,
     ProviderService,
+    ReportService,
     SlotService,
 )
 
@@ -49,6 +50,10 @@ def _message_service(session: SessionDep) -> MessageService:
     return MessageService(session)
 
 
+def _report_service(session: SessionDep) -> ReportService:
+    return ReportService(session)
+
+
 ClinicTz = Annotated[ZoneInfo, Depends(_clinic_tz)]
 Patients = Annotated[PatientService, Depends(_patient_service)]
 Providers = Annotated[ProviderService, Depends(_provider_service)]
@@ -56,3 +61,4 @@ Slots = Annotated[SlotService, Depends(_slot_service)]
 Bookings = Annotated[BookingService, Depends(_booking_service)]
 Calls = Annotated[CallService, Depends(_call_service)]
 Messages = Annotated[MessageService, Depends(_message_service)]
+Reports = Annotated[ReportService, Depends(_report_service)]

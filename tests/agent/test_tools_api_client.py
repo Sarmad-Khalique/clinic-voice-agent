@@ -5,8 +5,10 @@ from datetime import date
 import httpx
 import pytest
 from factories import TZ, future_weekday, local_dt, make_patient, make_provider, make_slot
+from sqlalchemy import select
 
 from clinic_agent.clients.tools_api import SlotUnavailable, ToolsApiClient, ToolsApiUnavailable
+from clinic_api.models import CallTurn
 
 
 @pytest.fixture
@@ -106,6 +108,23 @@ def flaky_client(responses: list[Exception | httpx.Response]) -> tuple[ToolsApiC
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://api")
     return ToolsApiClient(http, retries=1), seen
+
+
+async def test_log_turn_stores_latency(tools_api, db):
+    call_id = await tools_api.start_call(from_number="+12125550142")
+
+    await tools_api.log_turn(
+        call_id=call_id,
+        role="assistant",
+        text="We're open until 5 PM.",
+        e2e_latency_ms=1235,
+        llm_ttft_ms=401,
+        tts_ttfb_ms=250,
+    )
+
+    stored = db.scalars(select(CallTurn)).one()
+    assert (stored.call_id, stored.role, stored.e2e_latency_ms) == (call_id, "assistant", 1235)
+    assert (stored.llm_ttft_ms, stored.tts_ttfb_ms) == (401, 250)
 
 
 async def test_read_is_retried_once_after_timeout():

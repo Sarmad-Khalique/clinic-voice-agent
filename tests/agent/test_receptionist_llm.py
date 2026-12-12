@@ -1,6 +1,6 @@
 """End-to-end conversation in text mode with the real LLM, the real API and a test database.
 
-Spends Gemini quota and LLM output varies, so it only runs on request:
+Spends quota on the LLM chosen by LLM_PROVIDER and LLM output varies, so it only runs on request:
 
     uv run pytest -m llm
 """
@@ -11,6 +11,7 @@ from datetime import date
 import pytest
 from factories import future_weekday, local_dt, make_patient, make_provider, make_slot
 from livekit.agents import AgentSession, mock_tools
+from livekit.agents.utils import http_context
 from sqlalchemy import select
 
 from clinic_agent.agent import Receptionist
@@ -40,6 +41,8 @@ async def call(tools_api, clinic) -> AsyncIterator[tuple[AgentSession, CallState
     state = CallState(caller_number="+923009998888")
     receptionist = await build_receptionist(tools_api, state, settings)
     async with (
+        # Outside a job there is no shared HTTP session; OpenAI's plugin needs one, Gemini's doesn't.
+        http_context.open(),
         build_llm(settings) as llm,
         AgentSession[CallState](llm=llm, userdata=state) as session,
     ):
