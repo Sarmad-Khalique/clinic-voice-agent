@@ -17,8 +17,9 @@ from livekit.agents import (
     TurnHandlingOptions,
     cli,
     inference,
+    llm,
 )
-from livekit.plugins import deepgram, google, silero
+from livekit.plugins import deepgram, google, openai, silero
 
 from clinic_agent.agent import Receptionist
 from clinic_agent.clients.tools_api import ToolsApiClient, ToolsApiError
@@ -59,8 +60,20 @@ async def build_receptionist(
     )
 
 
-def build_llm(settings: AgentSettings) -> google.LLM:
-    return google.LLM(model=settings.llm_model, api_key=settings.secret("google_api_key"))
+def build_llm(settings: AgentSettings) -> llm.LLM:
+    """The LLM chosen by LLM_PROVIDER. The rest of the agent only sees the common llm.LLM."""
+    model = settings.llm_model_name
+    match settings.llm_provider:
+        case "google":
+            return google.LLM(model=model, api_key=settings.secret("google_api_key"))
+        case "openai":
+            # Responses API: LiveKit's recommended mode for OpenAI's own platform.
+            # Low reasoning effort keeps the GPT-5 family quick enough for a voice turn.
+            return openai.responses.LLM(
+                model=model,
+                api_key=settings.secret("openai_api_key"),
+                reasoning={"effort": "low"},
+            )
 
 
 def prewarm(proc: JobProcess) -> None:

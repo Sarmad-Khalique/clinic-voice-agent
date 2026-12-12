@@ -1,11 +1,20 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+type LlmProvider = Literal["google", "openai"]
+
+# Small, fast models: a voice turn can't wait for a large one.
+DEFAULT_LLM_MODELS: dict[LlmProvider, str] = {
+    "google": "gemini-3.5-flash-lite",
+    "openai": "gpt-6-luna",
+}
 
 
 class AgentSettings(BaseSettings):
@@ -27,10 +36,13 @@ class AgentSettings(BaseSettings):
     silence_timeout_seconds: float = 15.0
 
     # Models and provider keys (SecretStr keeps keys out of logs and reprs)
-    llm_model: str = "gemini-3.5-flash-lite"
+    llm_provider: LlmProvider = "google"
+    # None -> the chosen provider's default (DEFAULT_LLM_MODELS).
+    llm_model: str | None = None
     stt_model: str = "nova-3"
     tts_voice: str = "aura-2-andromeda-en"
     google_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
     deepgram_api_key: SecretStr | None = None
 
     # LiveKit Cloud (needed for real calls; console mode works without them)
@@ -45,6 +57,10 @@ class AgentSettings(BaseSettings):
     @property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.clinic_timezone)
+
+    @property
+    def llm_model_name(self) -> str:
+        return self.llm_model or DEFAULT_LLM_MODELS[self.llm_provider]
 
     def optional_secret(self, name: str) -> str | None:
         value: SecretStr | None = getattr(self, name)

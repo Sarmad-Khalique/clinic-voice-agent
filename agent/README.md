@@ -1,6 +1,6 @@
 # agent/
 
-LiveKit Agents (Python) voice receptionist: Silero VAD → Deepgram STT → LiveKit turn detector → Gemini → Deepgram TTS. It talks to the tools API over HTTP and never touches the database.
+LiveKit Agents (Python) voice receptionist: Silero VAD → Deepgram STT → LiveKit turn detector → Gemini or OpenAI → Deepgram TTS. It talks to the tools API over HTTP and never touches the database.
 
 ## Layers
 
@@ -35,7 +35,7 @@ Only `main.py` and `agent.py` import LiveKit; `tests/test_architecture.py` enfor
 
 ## Run it locally
 
-Needs the tools API running (see `api/README.md`) and `DEEPGRAM_API_KEY` + `GOOGLE_API_KEY` in `.env`.
+Needs the tools API running (see `api/README.md`) and `DEEPGRAM_API_KEY` in `.env`, plus the key for the chosen LLM: `GOOGLE_API_KEY` (default) or, with `LLM_PROVIDER=openai`, `OPENAI_API_KEY`.
 
 ```bash
 uv run python -m clinic_agent.main download-files   # once: VAD + turn-detector weights
@@ -49,5 +49,5 @@ Try: "I'd like to book an appointment" → "Sarah Khan, 3rd of March 1992" → "
 
 ```bash
 uv run pytest tests/agent          # client (real API in-process), actions (fake API), speech
-uv run pytest -m llm               # full conversation with real Gemini (spends quota; output varies)
+uv run pytest -m llm               # full conversation with the real LLM from LLM_PROVIDER (spends quota; output varies)
 ```

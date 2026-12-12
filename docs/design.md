@@ -69,7 +69,7 @@ Status: **decided** = chosen; **proposed** = suggested, not yet confirmed; **ope
 | Target | End product (MVP → V1 → Stretch), built tier by tier | decided |
 | Cost approach | Free tiers only until the public demo; pay only for the demo month | decided |
 | STT | Deepgram (`livekit-agents[deepgram]`) | decided |
-| LLM | Google Gemini `gemini-3.5-flash-lite` via `livekit-agents[google]`, free tier from Google AI Studio (`GOOGLE_API_KEY`). Configurable with `LLM_MODEL`. | decided |
+| LLM | Google Gemini `gemini-3.5-flash-lite` via `livekit-agents[google]`, free tier from Google AI Studio (`GOOGLE_API_KEY`). OpenAI is the switchable alternative: `LLM_PROVIDER=openai` uses `gpt-6-luna` (the newest small OpenAI tier and the cheapest current one: $0.10 / $0.50 per 1M input / output tokens on LiveKit's price list, vs $0.75 / $4.50 for `gpt-5.4-mini`; step up to `gpt-6.1-terra` if its tool calls prove unreliable) through the Responses API (`livekit-agents[openai]`, `OPENAI_API_KEY`, paid), with low reasoning effort to keep turns fast. `LLM_MODEL` overrides either default. The choice is made only in `build_llm` (`main.py`); everything else sees LiveKit's common `llm.LLM`. | decided |
 | TTS | Deepgram Aura, voice `aura-2-andromeda-en` (same provider and key as STT). Configurable with `TTS_VOICE`. | proposed |
 | VAD / turn detection | Silero VAD + LiveKit `inference.TurnDetector` (the older `turn_detector` plugin is deprecated in LiveKit Agents 1.9) | decided |
 | Hosting – agent | LiveKit Cloud, free Build plan | proposed |
