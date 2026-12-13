@@ -33,7 +33,7 @@ Only `main.py` and `agent.py` import LiveKit; `tests/test_architecture.py` enfor
 | Identification is capped at 2 failed attempts | Then the agent offers to take a message |
 | Idempotency key `<session>:book:<slot>` built in code | A retried booking returns the same appointment |
 | Reads and bookings retried once on timeout; messages never | Only safe-to-repeat requests are retried |
-| Caller silent for 15 s: "Are you still there?"; silent again: fixed goodbye, then hang up (`silence.py`, no LLM call) | Ends the call even if the LLM forgets `end_call` or the LLM is failing; covers the spec's "long silence" scenario |
+| Caller silent for 8 s: "Are you still there?"; silent another 8 s: fixed goodbye, then hang up (`silence.py`, no LLM call) | Ends the call even if the LLM forgets `end_call` or the LLM is failing; covers the spec's "long silence" scenario |
 | A lookup started without speaking gets a fixed filler ("Let me check that for you.", rotated) flushed to speech at once (`llm_node`); a tool still running after 2.5 s gets "Still looking into that, thanks for bearing with me." once | The caller never sits in silence while the agent works. The prompt asks the LLM to say its own short line first; the code covers the times it doesn't |
 
 ## Run it locally

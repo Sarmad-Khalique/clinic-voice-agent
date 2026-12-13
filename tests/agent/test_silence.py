@@ -36,6 +36,7 @@ class FakeSession:
     handlers: dict = field(default_factory=dict)
     said: list[str] = field(default_factory=list)
     shut_down: bool = False
+    away_timer_resets: int = 0
 
     def on(self, event: str, handler) -> None:
         self.handlers[event] = handler
@@ -48,6 +49,9 @@ class FakeSession:
         done = asyncio.get_running_loop().create_future()
         done.set_result(None)
         return done
+
+    def reset_away_timer(self) -> None:
+        self.away_timer_resets += 1
 
     def shutdown(self, **_) -> None:
         self.shut_down = True
@@ -77,6 +81,7 @@ async def test_silence_checks_in_then_hangs_up():
     session.emit_user_state("away")
     await settle()
     assert session.said == ["Still there?"]
+    assert session.away_timer_resets == 1  # re-arms LiveKit's countdown for the second silence
     assert not session.shut_down
 
     session.emit_user_state("away")
@@ -98,3 +103,32 @@ async def test_caller_answering_the_check_in_keeps_the_call_open():
 
     assert session.said == ["Still there?", "Still there?"]
     assert not job.room_deleted
+
+
+# --- the real LiveKit session (no audio, no network) ------------------------------------
+
+
+async def test_real_session_hangs_up_after_an_unanswered_check_in():
+    """Regression: LiveKit reports "away" only once, so the goodbye never came (call 6 of the
+    deployed test round sat silent for over a minute). The fake above can't catch that, because
+    it emits whatever we tell it to; this runs LiveKit's own away timer."""
+    from livekit.agents import Agent, AgentSession, llm
+
+    job = FakeJob()
+    said: list[str] = []
+    async with AgentSession(user_away_timeout=0.2) as session:
+        session.on(
+            "conversation_item_added",
+            lambda ev: isinstance(ev.item, llm.ChatMessage) and said.append(ev.item.text_content),
+        )
+        watch_for_silence(session, job, SilencePolicy(), check_in="Still there?", goodbye="Bye.")
+        await session.start(Agent(instructions="test"))
+
+        for _ in range(40):  # up to 2 s; the whole sequence takes about 0.4 s
+            if job.shutdown_reason:
+                break
+            await asyncio.sleep(0.05)
+
+    assert said == ["Still there?", "Bye."]
+    assert job.room_deleted
+    assert job.shutdown_reason == "caller_silent"

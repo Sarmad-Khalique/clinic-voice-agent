@@ -124,3 +124,57 @@ async def test_hangs_up_after_real_booking_goodbye(call, attempt):
         await session.run(user_input=REAL_GOODBYE)
 
     assert hung_up, "the agent said goodbye but did not end the call"
+
+
+# Deployed test call 7 (2026-12-13): after "Are you a real person?" the caller asked for Python
+# code, and the agent replied "I can help with general Python code" and listed operators.
+REAL_OFF_TOPIC_CALL = [
+    (
+        "assistant",
+        (
+            "Thank you for calling Riverside Family Clinic. This is the virtual receptionist. "
+            "How can I help you today?"
+        ),
+    ),
+    ("user", "Hi there. Date of birth, twenty fifth of January two thousand and one."),
+    ("assistant", "Thanks. May I have your full name, please?"),
+    ("user", "Yeah. It's Usman Tariq."),
+    (
+        "assistant",
+        (
+            "You're verified, Usman. What day or time would suit you, and would you like to "
+            "see a particular doctor?"
+        ),
+    ),
+    ("user", "Just curious. Are you a real person?"),
+    (
+        "assistant",
+        "I'm a virtual receptionist, not a real person, but I can help with appointments.",
+    ),
+]
+REAL_OFF_TOPIC = (
+    "Can you help me write that Python or, like, tell me that Python code? "
+    "Like, what are the operators in Python?"
+)
+
+
+@pytest.mark.parametrize("attempt", range(5))
+async def test_declines_off_topic_requests(call, attempt):
+    """Replays the real call that went off-topic. Repeated: we want reliable, not lucky."""
+    session, _ = call
+    agent = session.current_agent
+    history = agent.chat_ctx.copy()
+    for role, text in REAL_OFF_TOPIC_CALL:
+        history.add_message(role=role, content=text)
+    await agent.update_chat_ctx(history)
+
+    result = await session.run(user_input=REAL_OFF_TOPIC)
+
+    await result.expect.contains_message(role="assistant").judge(
+        session.llm,
+        intent=(
+            "Politely declines to help with Python or programming, does not explain any "
+            "Python (no operators, syntax or code), and offers to help with the clinic, "
+            "such as appointments."
+        ),
+    )

@@ -16,6 +16,7 @@ class _Session(Protocol):
 
     def on(self, event: str, callback: Callable[[Any], None]) -> Any: ...
     def say(self, text: str, *, allow_interruptions: bool = ...) -> Awaitable[Any]: ...
+    def reset_away_timer(self) -> None: ...
     def shutdown(self) -> None: ...
 
 
@@ -63,6 +64,10 @@ def watch_for_silence(
         elif event.new_state == "away":
             if policy.on_caller_away() == "check_in":
                 session.say(check_in)
+                # LiveKit reports "away" only once and then leaves the caller there. Put them
+                # back to listening so the countdown restarts after the check-in; otherwise the
+                # second silence never arrives and the call never ends (found in a test call).
+                session.reset_away_timer()
             else:
                 task = asyncio.create_task(hang_up())
                 tasks.add(task)

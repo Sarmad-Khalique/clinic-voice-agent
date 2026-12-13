@@ -36,7 +36,8 @@ class AgentSettings(BaseSettings):
     clinic_timezone: str = "America/New_York"
     max_identification_attempts: int = 2
     # Caller silent this long -> "Are you still there?"; silent again -> goodbye and hang up.
-    silence_timeout_seconds: float = 15.0
+    # 15 s felt far too long on a test call that was silent from the start.
+    silence_timeout_seconds: float = 8.0
     # A tool call still running this long -> "Still looking into that..." (once).
     still_working_after_seconds: float = 2.5
 
