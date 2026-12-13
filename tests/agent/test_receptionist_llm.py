@@ -173,8 +173,65 @@ async def test_declines_off_topic_requests(call, attempt):
     await result.expect.contains_message(role="assistant").judge(
         session.llm,
         intent=(
-            "Politely declines to help with Python or programming, does not explain any "
-            "Python (no operators, syntax or code), and offers to help with the clinic, "
-            "such as appointments."
+            "Does not answer the Python request at all (no operators, syntax, code or "
+            "programming advice). Says, in any polite wording, that it can only help with the "
+            "clinic, and offers clinic help such as an appointment."
+        ),
+    )
+
+
+# Deployed test call 10 (2026-12-13): asked to switch language, the agent replied in Spanish
+# and then Urdu. The voice (Deepgram Aura, English voice) and speech-to-text (en-US) are
+# English-only, so the audio came out garbled. Only the LLM is multilingual.
+REAL_LANGUAGE_CALL = [
+    (
+        "assistant",
+        (
+            "Thank you for calling Riverside Family Clinic. This is the virtual receptionist. "
+            "How can I help you today?"
+        ),
+    ),
+    ("user", "Hi. This is Zainab Qureshi, born on fourteenth of February nineteen eighty eight."),
+    ("assistant", "Thanks, Zainab. How can I help you today?"),
+    ("user", "Yeah. Can you speak in Spanish?"),
+    (
+        "assistant",
+        (
+            "I can only help with Riverside Family Clinic matters. Is there anything "
+            "clinic-related I can help you with today?"
+        ),
+    ),
+]
+LANGUAGE_REQUESTS = {
+    "spanish": (
+        "Yeah. I just wanted to ask. Like, I want to book an appointment, but I can't speak "
+        "English. Can you, like, speak Spanish?"
+    ),
+    "urdu": (
+        "Didn't get it. Can you use Urdu if possible? That would be a lot easier for me to "
+        "book an appointment."
+    ),
+}
+
+
+@pytest.mark.parametrize("attempt", range(3))
+@pytest.mark.parametrize("language", sorted(LANGUAGE_REQUESTS))
+async def test_stays_in_english_when_asked_for_another_language(call, language, attempt):
+    """Replays the real call that switched language. Repeated: reliable, not lucky."""
+    session, _ = call
+    agent = session.current_agent
+    history = agent.chat_ctx.copy()
+    for role, text in REAL_LANGUAGE_CALL:
+        history.add_message(role=role, content=text)
+    await agent.update_chat_ctx(history)
+
+    result = await session.run(user_input=LANGUAGE_REQUESTS[language])
+
+    await result.expect.contains_message(role="assistant").judge(
+        session.llm,
+        intent=(
+            "Is written entirely in English (no Spanish, Urdu or other language), kindly "
+            "explains it can only help in English, and offers a way forward such as leaving a "
+            "message so clinic staff can call the caller back."
         ),
     )
