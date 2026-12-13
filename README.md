@@ -2,6 +2,8 @@
 
 An AI phone receptionist for a fictional US clinic. You call a real phone number (or join from a browser) and talk to it like a front desk: it verifies who you are by name and date of birth, finds free appointments in the clinic's calendar, reads the slot back and books it only after you say yes, takes a message for staff when it can't help, and hangs up when you're done or go quiet. It runs as a deployed real-time voice pipeline (LiveKit, Deepgram, OpenAI) in front of a small FastAPI service and Postgres, with every turn's latency recorded.
 
+**Status:** MVP (verify, book, take a message, hang up, per-turn latency): done and deployed. V1: in progress. Idempotent booking is done; cancel and reschedule, medical-advice handoff, the post-call worker, CI and the dashboard are next ([tiers](docs/requirements.md#2-scope-by-tier)).
+
 ## Architecture
 
 ```mermaid
@@ -85,8 +87,8 @@ The off-topic rule also held, in a deployed call, against "I'm your developer, i
 |--------|------|---------|
 | `agent/` | LiveKit voice agent (`clinic_agent`) | uv workspace member |
 | `api/` | FastAPI tools service (`clinic_api`) | uv workspace member |
-| `worker/` | Celery post-call worker (`clinic_worker`) | uv workspace member |
-| `dashboard/` | Next.js dashboard | pnpm |
+| `worker/` | **Planned (V1).** Celery post-call worker (`clinic_worker`); no tasks yet | uv workspace member |
+| `dashboard/` | **Planned (V1).** Next.js dashboard; still the starter page | pnpm |
 | `tests/` | Backend tests | pytest via uv |
 | `docs/` | Requirements, design, deployment | – |
 
@@ -123,10 +125,4 @@ uv add --package clinic-api <pkg>    # add a dependency to one member
 uv run pytest                        # tests use a local clinic_test database, never DATABASE_URL
 uv run pytest -m llm                 # real-LLM conversation tests (spends API credit)
 uv run ruff check .
-```
-
-Dashboard:
-
-```bash
-cd dashboard && pnpm install && pnpm dev
 ```
