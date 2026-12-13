@@ -28,6 +28,8 @@ class AgentSettings(BaseSettings):
     api_timeout_seconds: float = 3.0
     # Extra attempts for safe-to-repeat requests (reads, idempotent booking).
     api_retries: int = 1
+    # Must match the API's TOOLS_API_KEY; sent as a Bearer token. Unset for a local open API.
+    tools_api_key: SecretStr | None = None
 
     # Clinic
     clinic_name: str = "Riverside Family Clinic"

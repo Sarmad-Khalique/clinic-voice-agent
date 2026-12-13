@@ -1,0 +1,27 @@
+# Secrets are `sync: false`: Render asks for them on first deploy and never reads them from git.
+services:
+  - type: web
+    name: clinic-tools-api
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    # Same area as Supabase (aws us-east-1) and LiveKit's us-east agent region.
+    region: virginia
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: CLINIC_NAME
+        value: Riverside Family Clinic
+      - key: CLINIC_TIMEZONE
+        value: America/New_York
+      # Supabase session pooler URL, without the password
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Same value as the agent's TOOLS_API_KEY
+      - key: TOOLS_API_KEY
+        sync: false

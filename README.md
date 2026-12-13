@@ -1,6 +1,6 @@
 # clinic-voice-agent
 
-AI phone receptionist for a fictional clinic, built on LiveKit Agents. See `docs/requirements.md`.
+AI phone receptionist for a fictional clinic, built on LiveKit Agents. See `docs/requirements.md`, `docs/design.md`, and `docs/deployment.md` to deploy it.
 
 ## Layout
 

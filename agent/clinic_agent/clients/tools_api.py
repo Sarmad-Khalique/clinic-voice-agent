@@ -76,8 +76,11 @@ class ToolsApiClient:
 
     @classmethod
     def from_settings(cls, settings: AgentSettings) -> Self:
+        key = settings.optional_secret("tools_api_key")
         http = httpx.AsyncClient(
-            base_url=settings.api_base_url, timeout=settings.api_timeout_seconds
+            base_url=settings.api_base_url,
+            timeout=settings.api_timeout_seconds,
+            headers={"Authorization": f"Bearer {key}"} if key else None,
         )
         return cls(http, retries=settings.api_retries)
 

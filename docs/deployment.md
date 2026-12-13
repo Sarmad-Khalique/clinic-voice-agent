@@ -1,0 +1,98 @@
+# Deployment
+
+Everything runs in the US East area, close to the callers and to each other:
+
+| Piece | Where | Plan |
+|---|---|---|
+| Phone number + call routing | LiveKit Cloud | Build (free): 1 number, 50 inbound min/month |
+| Voice agent | LiveKit Cloud agent hosting, `us-east` (Ashburn, Virginia) | Build (free): 1 agent, 1,000 session min/month, 5 concurrent calls, no cold-start prevention |
+| Tools API | Render web service, `virginia` | Free: sleeps after ~15 min idle |
+| Postgres | Supabase, `us-east-1` session pooler | Free |
+| Speech + LLM | Deepgram, OpenAI (or Gemini) | Their free tier / pay as you go |
+
+The agent and the API share one secret, `TOOLS_API_KEY`, sent as `Authorization: Bearer <key>`. The API refuses to start in production without it. `/health` stays open for Render's health check.
+
+## 1. Push the code
+
+Render builds from GitHub, so push the commit you want to deploy.
+
+## 2. Tools API on Render
+
+1. Render dashboard → **New** → **Blueprint** → pick this repository. Render reads `render.yaml`: one Docker web service, `virginia`, free plan, health check `/health`.
+2. Render asks for the three secrets (`sync: false`, so they never come from git):
+   - `DATABASE_URL`: the Supabase session pooler URL **without** the password, with `?sslmode=require` (same as in `.env`).
+   - `DB_PASSWORD`: from `.env`.
+   - `TOOLS_API_KEY`: from `.env`. Copy it without printing it: `grep '^TOOLS_API_KEY=' .env | cut -d= -f2- | pbcopy`
+3. Deploy. On start the container runs `alembic upgrade head` (already-applied migrations are skipped), then uvicorn.
+4. Check it (use your service URL):
+
+   ```bash
+   curl https://clinic-tools-api.onrender.com/health
+   ```
+
+   ```bash
+   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" https://clinic-tools-api.onrender.com/providers
+   ```
+
+   Expect `{"status":"ok"}`, then the two doctors. Without the header, `/providers` returns 401.
+
+**Keeping it awake (recommended before a test round).** A free Render service sleeps after about 15 minutes idle and takes up to a minute to wake. The agent waits 3 s for the API, so the first lookup after a quiet spell can fail. Either open `/health` a minute before calling, or have a free cron service (for example cron-job.org) request `/health` every 10 minutes. One always-on service fits in Render's 750 free instance hours a month.
+
+## 3. Voice agent on LiveKit Cloud
+
+1. Write the agent's secrets file (only what the agent needs; LiveKit injects its own `LIVEKIT_*` values):
+
+   ```bash
+   python3 infra/livekit/agent_secrets.py https://clinic-tools-api.onrender.com
+   ```
+
+2. From the repo root, create and deploy the agent. The root `Dockerfile` is the agent's image; the build runs on LiveKit's build service.
+
+   ```bash
+   set -a; . ./.env; set +a
+   ```
+
+   ```bash
+   lk agent create --region us-east --secrets-file .env.agent --url "$LIVEKIT_URL" --api-key "$LIVEKIT_API_KEY" --api-secret "$LIVEKIT_API_SECRET" .
+   ```
+
+   This writes `livekit.toml` (project subdomain and agent id, no secrets). Commit it so later deploys target the same agent.
+
+3. Watch it start:
+
+   ```bash
+   lk agent status
+   ```
+
+   ```bash
+   lk agent logs
+   ```
+
+4. **Stop the local agent** (`dev` mode) if it's running. Both register as `clinic-receptionist`, and a call could be sent to either.
+
+Later changes: `lk agent deploy` (code) and `lk agent update-secrets --secrets-file .env.agent` (secrets; restarts the agent).
+
+## 4. Test round
+
+1. Note the start time in UTC, so the latency report covers only these calls: `date -u +%Y-%m-%dT%H:%M:%SZ`
+2. Wake the API (open `/health`), then call the number, or join from the browser for free:
+
+   ```bash
+   lk token create --url "$LIVEKIT_URL" --api-key "$LIVEKIT_API_KEY" --api-secret "$LIVEKIT_API_SECRET" --join --room "test-$(date +%s)" --identity me --agent clinic-receptionist --valid-for 30m --open meet
+   ```
+
+3. After the calls, the latency report (replace the time):
+
+   ```bash
+   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" "https://clinic-tools-api.onrender.com/reports/latency?since=2026-12-14T15:00:00Z"
+   ```
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| Agent says it can't reach the system; API logs show 401 | `TOOLS_API_KEY` differs between Render and `.env.agent` |
+| Agent logs show connection errors to the API | `API_BASE_URL` in `.env.agent` is wrong; rerun step 3.1 and `lk agent update-secrets` |
+| First lookup of the day fails, later ones work | Render was asleep; wake it first or keep it awake |
+| API won't start: `TOOLS_API_KEY must be set in production` | The secret is missing on Render |
+| Call never gets an agent | Agent not running (`lk agent status`), or the dispatch rule's agent name differs from `clinic-receptionist` |

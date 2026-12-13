@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     # URL can be shown and shared while the secret stays in one place.
     database_url: str = "postgresql+psycopg://clinic:clinic@localhost:5433/clinic"
     db_password: SecretStr | None = None
+    # Shared secret the agent sends as "Authorization: Bearer <key>". Unset = open (local
+    # development only); production refuses to start without it.
+    tools_api_key: SecretStr | None = None
     clinic_name: str = "Riverside Family Clinic"
     clinic_timezone: str = "America/New_York"
     # Minimum pg_trgm similarity for a name to count as a match (DOB must match exactly).

@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from clinic_api.config import Settings, get_settings
 from clinic_api.db import get_session, truncate_all_tables
 from clinic_api.main import app
 
@@ -78,6 +79,8 @@ def api_app(session_factory: sessionmaker[Session]) -> Iterator[FastAPI]:
             yield session
 
     app.dependency_overrides[get_session] = override
+    # Defaults only, not the developer's .env (which may set TOOLS_API_KEY or another timezone).
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None)
     yield app
     app.dependency_overrides.clear()
 

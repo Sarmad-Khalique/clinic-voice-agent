@@ -1,0 +1,35 @@
+# Shared by both images (agent: Dockerfile, API: api/Dockerfile). Each copies only what it
+# needs; this keeps the build context small and secrets out of it.
+
+# Secrets
+.env
+.env.*
+
+# Not needed in either image
+tests/
+dashboard/
+docs/
+infra/
+**/README.md
+!agent/README.md
+!api/README.md
+!worker/README.md
+
+# Python artefacts and caches
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+.venv/
+**/.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# VCS, editors, OS, coding agents
+.git
+.github/
+.idea/
+.vscode/
+.DS_Store
+.claude/
+CLAUDE.md

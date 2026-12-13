@@ -8,6 +8,7 @@ from factories import TZ, future_weekday, local_dt, make_patient, make_provider,
 from sqlalchemy import select
 
 from clinic_agent.clients.tools_api import SlotUnavailable, ToolsApiClient, ToolsApiUnavailable
+from clinic_agent.config import AgentSettings
 from clinic_api.models import CallTurn
 
 
@@ -176,3 +177,20 @@ async def test_message_is_not_retried_because_it_is_not_idempotent():
     with pytest.raises(ToolsApiUnavailable):
         await client.take_message(name="A", phone="1", note="n")
     assert len(seen) == 1
+
+
+# --- auth ------------------------------------------------------------------------------
+
+
+def test_client_sends_the_tools_api_key():
+    settings = AgentSettings(_env_file=None, tools_api_key="test-tools-key")
+
+    client = ToolsApiClient.from_settings(settings)
+
+    assert client._http.headers["Authorization"] == "Bearer test-tools-key"
+
+
+def test_client_without_a_key_sends_no_auth_header():
+    client = ToolsApiClient.from_settings(AgentSettings(_env_file=None))
+
+    assert "Authorization" not in client._http.headers
