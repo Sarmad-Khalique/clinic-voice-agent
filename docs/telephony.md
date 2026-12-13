@@ -70,7 +70,7 @@ Calling a US number from outside the US costs money. To test the same LiveKit Cl
 uv run python -m clinic_agent.main dev                  # keep it running (API running too)
 
 # in another terminal, from the repo root: sign the token with the project's API key from .env
-set -a; . ./.env; set +a
+export $(grep -E '^LIVEKIT_(URL|API_KEY|API_SECRET)=' .env | xargs)
 lk token create --url "$LIVEKIT_URL" --api-key "$LIVEKIT_API_KEY" --api-secret "$LIVEKIT_API_SECRET" \
   --join --room "test-$(date +%s)" --identity me \
   --agent clinic-receptionist --valid-for 30m --open meet

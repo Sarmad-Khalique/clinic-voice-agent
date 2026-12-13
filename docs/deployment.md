@@ -19,6 +19,8 @@ Render builds from GitHub, so push the commit you want to deploy.
 ## 2. Tools API on Render
 
 1. Render dashboard → **New** → **Blueprint** → pick this repository. Render reads `render.yaml`: one Docker web service, `virginia`, free plan, health check `/health`.
+
+   Use Blueprint, not **New → Web Service**: a plain web service ignores `render.yaml` and builds the root `Dockerfile`, which is the *agent's* image (the deploy then fails with `ws_url is required, or set LIVEKIT_URL`). If that happened, set **Settings → Build & Deploy → Dockerfile Path** to `./api/Dockerfile` with build context `.`, and add the environment variables from `render.yaml` by hand.
 2. Render asks for the three secrets (`sync: false`, so they never come from git):
    - `DATABASE_URL`: the Supabase session pooler URL **without** the password, with `?sslmode=require` (same as in `.env`).
    - `DB_PASSWORD`: from `.env`.
@@ -27,11 +29,11 @@ Render builds from GitHub, so push the commit you want to deploy.
 4. Check it (use your service URL):
 
    ```bash
-   curl https://clinic-tools-api.onrender.com/health
+   curl https://<your-service>.onrender.com/health
    ```
 
    ```bash
-   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" https://clinic-tools-api.onrender.com/providers
+   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" https://<your-service>.onrender.com/providers
    ```
 
    Expect `{"status":"ok"}`, then the two doctors. Without the header, `/providers` returns 401.
@@ -43,13 +45,15 @@ Render builds from GitHub, so push the commit you want to deploy.
 1. Write the agent's secrets file (only what the agent needs; LiveKit injects its own `LIVEKIT_*` values):
 
    ```bash
-   python3 infra/livekit/agent_secrets.py https://clinic-tools-api.onrender.com
+   python3 infra/livekit/agent_secrets.py https://<your-service>.onrender.com
    ```
 
 2. From the repo root, create and deploy the agent. The root `Dockerfile` is the agent's image; the build runs on LiveKit's build service.
 
+   Load only the LiveKit values into the shell (sourcing all of `.env` breaks if a password contains shell characters such as `&` or `|`, and the shell doesn't need the other secrets):
+
    ```bash
-   set -a; . ./.env; set +a
+   export $(grep -E '^LIVEKIT_(URL|API_KEY|API_SECRET)=' .env | xargs)
    ```
 
    ```bash
@@ -84,7 +88,7 @@ Later changes: `lk agent deploy` (code) and `lk agent update-secrets --secrets-f
 3. After the calls, the latency report (replace the time):
 
    ```bash
-   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" "https://clinic-tools-api.onrender.com/reports/latency?since=2026-12-14T15:00:00Z"
+   curl -H "Authorization: Bearer $(grep '^TOOLS_API_KEY=' .env | cut -d= -f2-)" "https://<your-service>.onrender.com/reports/latency?since=2026-12-14T15:00:00Z"
    ```
 
 ## Troubleshooting
