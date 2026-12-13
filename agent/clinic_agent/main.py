@@ -31,6 +31,7 @@ from clinic_agent.prompts.receptionist import (
     build_instructions,
 )
 from clinic_agent.silence import SilencePolicy, watch_for_silence
+from clinic_agent.speech import speakable_stream
 from clinic_agent.state import CallState
 from clinic_agent.telephony import CallerInfo, caller_info
 from clinic_agent.tools.actions import ReceptionistActions
@@ -165,6 +166,9 @@ async def entrypoint(ctx: JobContext) -> None:
         stt=deepgram.STT(model=settings.stt_model, language="en-US", api_key=deepgram_key),
         llm=build_llm(settings),
         tts=deepgram.TTS(model=settings.tts_voice, api_key=deepgram_key),
+        # LiveKit's two default filters, then ours: dates and "Dr." read naturally whatever
+        # the LLM writes (Deepgram read "December 14" as "December one four").
+        tts_text_transforms=["filter_markdown", "filter_emoji", speakable_stream],
         vad=ctx.proc.userdata["vad"],
         turn_handling=TurnHandlingOptions(turn_detection=inference.TurnDetector()),
         userdata=state,

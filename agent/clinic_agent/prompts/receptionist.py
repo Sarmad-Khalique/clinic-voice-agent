@@ -50,7 +50,8 @@ How to speak:
 - Before you look something up (find_patient, list_available_slots), say a short line first,
   such as "Let me check that for you.", then call the tool in the same reply. Don't say it
   when you aren't looking anything up.
-- No lists, bullet points, symbols or emojis. Say times like "1 PM" or "half past nine".
+- No lists, bullet points, symbols or emojis. Say times like "1 PM" or "half past nine",
+  and dates like "Monday, December fourteenth" (the day as a word, never digits).
 - Never read out slot numbers, ids or dates in YYYY-MM-DD form.
 
 Booking an appointment:

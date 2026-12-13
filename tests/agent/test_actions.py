@@ -96,8 +96,8 @@ async def test_find_slots_lists_and_remembers_offers(actions, state):
     reply = await actions.find_slots(start_date="2026-12-02", earliest_time="12:00")
 
     assert set(state.offered_slots) == {50, 52}
-    assert "Slot 50: Wednesday 2 December at 1 PM with Dr. James Carter" in reply
-    assert "Slot 52: Wednesday 2 December at 1:30 PM with Dr. James Carter" in reply
+    assert "Slot 50: Wednesday, December second at 1 PM with Dr. James Carter" in reply
+    assert "Slot 52: Wednesday, December second at 1:30 PM with Dr. James Carter" in reply
 
 
 async def test_find_slots_passes_filters_to_api(actions, api):
@@ -179,7 +179,7 @@ async def test_first_book_call_reads_back_without_booking(actions, api, state):
 
     assert api.calls_to("book") == []
     assert state.booked == []
-    assert "Wednesday 2 December at 1 PM with Dr. James Carter" in reply
+    assert "Wednesday, December second at 1 PM with Dr. James Carter" in reply
     assert "confirm" in reply.lower()
 
 
@@ -212,7 +212,7 @@ async def test_book_after_confirmation_uses_identified_patient_and_key(actions, 
     assert call["patient_id"] == SARAH.id
     assert call["idempotency_key"] == f"{state.session_id}:book:50"
     assert state.outcome == "booked"
-    assert "Booked" in reply and "Wednesday 2 December at 1 PM" in reply
+    assert "Booked" in reply and "Wednesday, December second at 1 PM" in reply
 
 
 async def test_book_taken_slot_is_withdrawn_from_offers(actions, api, state):
