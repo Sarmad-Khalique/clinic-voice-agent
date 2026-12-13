@@ -12,6 +12,43 @@ Everything runs in the US East area, close to the callers and to each other:
 
 The agent and the API share one secret, `TOOLS_API_KEY`, sent as `Authorization: Bearer <key>`. The API refuses to start in production without it. `/health` stays open for Render's health check.
 
+## Architecture
+
+```mermaid
+flowchart TB
+  caller["Caller<br/>phone or browser"]
+
+  subgraph lk["LiveKit Cloud · us-east, Ashburn"]
+    room["Number + room<br/>live audio both ways"]
+    agent["Voice agent<br/>VAD, turns, tools"]
+  end
+
+  providers["Deepgram + OpenAI<br/>speech and language"]
+  api["Tools API<br/>Render, Virginia"]
+  db[("Postgres<br/>Supabase, us-east-1")]
+
+  caller <-->|"phone network (SIP) or WebRTC"| room
+  room <-->|"dispatch to clinic-receptionist"| agent
+  agent <-->|"WebSocket streams"| providers
+  agent -->|"HTTPS + Bearer TOOLS_API_KEY"| api
+  api <-->|"psycopg over TLS"| db
+```
+
+The voice agent is the hub: it is the only piece that talks to everything else.
+
+| Connection | How | What travels |
+|---|---|---|
+| Caller → LiveKit | Phone: phone network → LiveKit SIP (the rented number). Browser: WebRTC (LiveKit Meet) | Live audio, both ways |
+| Room → agent | The dispatch rule sends each new `call-…` room to `clinic-receptionist`, which joins as a participant | Caller audio in, agent voice out, the caller's number (`sip.phoneNumber`) |
+| Agent ↔ Deepgram | WebSocket streams | Speech-to-text: audio up, words back. Text-to-speech: reply text up, audio back |
+| Agent ↔ OpenAI | Responses API over WebSocket | The conversation so far up, Luna's reply or tool call back |
+| Agent → tools API | HTTPS, `Authorization: Bearer <TOOLS_API_KEY>`, 3 s timeout, safe reads retried once | Tool calls (patient, slots, booking, message), the call record, each turn's latency |
+| API ↔ Postgres | psycopg over TLS to Supabase's session pooler | SQL |
+
+Each service holds only its own secrets: the agent (on LiveKit Cloud) has the Deepgram, OpenAI and Google keys, `TOOLS_API_KEY` and the API's URL; the API (on Render) has the database URL and password and `TOOLS_API_KEY`. The API has no LLM keys and the agent has no database password.
+
+One turn of a call: the caller speaks → LiveKit carries the audio to the agent → Silero hears speech, Deepgram turns it into text → the turn detector decides the caller has finished → Luna replies, or calls a tool (HTTPS to Render, which queries Supabase) → Deepgram speaks the reply → LiveKit carries it back. Everything after the caller's own connection stays in the Virginia area.
+
 ## 1. Push the code
 
 Render builds from GitHub, so push the commit you want to deploy.

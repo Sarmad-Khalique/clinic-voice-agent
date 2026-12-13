@@ -8,8 +8,9 @@ from clinic_agent.phone import normalize_phone
     [
         ("+92 300 1234567", "+923001234567"),
         ("0300-1234567", "03001234567"),
-        ("(240) 212-3404", "2402123404"),
-        ("+1 240.212.3404", "+12402123404"),
+        # 555-01xx numbers are reserved for fiction, so nobody real gets called
+        ("(212) 555-0142", "2125550142"),
+        ("+1 212.555.0142", "+12125550142"),
     ],
 )
 def test_accepts_common_formats(spoken, expected):
